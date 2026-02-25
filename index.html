@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Collector - Collect & Package Files</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1em;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .section {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .section-title {
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .drop-zone {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9ff;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 300px;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: #764ba2;
+            background: #f0e6ff;
+            transform: scale(1.02);
+        }
+
+        .drop-zone-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        .drop-zone-text {
+            color: #333;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .drop-zone-subtext {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        .file-list-container {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            min-height: 300px;
+        }
+
+        .file-list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .file-list-title {
+            color: #333;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .file-count {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .file-list::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .file-list::-webkit-scrollbar-track {
+            background: #e0e0e0;
+            border-radius: 10px;
+        }
+
+        .file-list::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 10px;
+        }
+
+        .file-list::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        .file-item {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s ease;
+        }
+
+        .file-item:hover {
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+            transform: translateX(5px);
+        }
+
+        .file-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-name {
+            color: #333;
+            font-size: 0.9em;
+            word-break: break-all;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .file-size {
+            color: #999;
+            font-size: 0.8em;
+        }
+
+        .file-actions {
+            display: flex;
+            gap: 8px;
+            margin-left: 10px;
+        }
+
+        .file-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            font-size: 1em;
+        }
+
+        .file-view {
+            color: #667eea;
+        }
+
+        .file-view:hover {
+            background: #e3f2fd;
+        }
+
+        .file-remove {
+            color: #ff6b6b;
+        }
+
+        .file-remove:hover {
+            background: #ffebee;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-file {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-file:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-folder {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .btn-folder:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(245, 87, 108, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .settings-panel {
+            background: #f8f9ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .setting-item {
+            margin-bottom: 20px;
+        }
+
+        .setting-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .setting-item label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #333;
+            font-size: 0.95em;
+            margin-bottom: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select,
+        input[type="radio"] {
+            cursor: pointer;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+            font-family: inherit;
+            margin-top: 8px;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .format-options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .format-option {
+            position: relative;
+        }
+
+        .format-option input[type="radio"] {
+            display: none;
+        }
+
+        .format-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .format-option input[type="radio"]:checked + .format-label {
+            border-color: #667eea;
+            background: #f0e6ff;
+        }
+
+        .format-icon {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+
+        .format-name {
+            font-size: 0.85em;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .folder-name-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            margin-top: 8px;
+        }
+
+        .folder-name-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .progress-container {
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .button-wrapper {
+            display: flex;
+            gap: 15px;
+        }
+
+        .action-btn,
+        .download-btn,
+        .reset-btn {
+            flex: 1;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .action-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .download-btn {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .download-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(17, 153, 142, 0.4);
+        }
+
+        .download-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .reset-btn {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .reset-btn:hover {
+            background: #d0d0d0;
+            transform: translateY(-2px);
+        }
+
+        .stats-panel {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            padding: 20px;
+            color: white;
+            margin-bottom: 25px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            text-align: center;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-icon {
+            font-size: 1.8em;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: 600;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            opacity: 0.9;
+        }
+
+        /* Notification Styles */
+        .notification {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: white;
+            padding: 20px 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: none;
+            align-items: center;
+            gap: 15px;
+            animation: slideIn 0.3s ease;
+            z-index: 1000;
+            max-width: 400px;
+        }
+
+        .notification.show {
+            display: flex;
+        }
+
+        .notification.success {
+            border-left: 4px solid #4caf50;
+        }
+
+        .notification.error {
+            border-left: 4px solid #f44336;
+        }
+
+        .notification.info {
+            border-left: 4px solid #2196f3;
+        }
+
+        .notification-icon {
+            font-size: 1.5em;
+            flex-shrink: 0;
+        }
+
+        .notification.success .notification-icon {
+            color: #4caf50;
+        }
+
+        .notification.error .notification-icon {
+            color: #f44336;
+        }
+
+        .notification.info .notification-icon {
+            color: #2196f3;
+        }
+
+        .notification-content {
+            flex: 1;
+        }
+
+        .notification-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 3px;
+        }
+
+        .notification-message {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .notification-close {
+            background: none;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.3s ease;
+            flex-shrink: 0;
+        }
+
+        .notification-close:hover {
+            color: #333;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+        }
+
+        .notification.hide {
+            animation: slideOut 0.3s ease forwards;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            text-align: center;
+            padding: 20px;
+            flex: 1;
+        }
+
+        .empty-state-icon {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .empty-state-text {
+            font-size: 0.95em;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 900px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .format-options {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .button-wrapper {
+                flex-direction: column;
+            }
+
+            .stats-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 25px;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .drop-zone {
+                padding: 20px 15px;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .notification {
+                right: 15px;
+                left: 15px;
+                max-width: none;
+            }
+
+            .settings-panel {
+                padding: 15px;
+            }
+
+            .format-options {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📦 File Collector</h1>
+            <p>Collect and package your files into folders or compressed archives</p>
+        </div>
+
+        <div class="button-group">
+            <button class="btn btn-file" id="fileBtn">
+                📄 Choose Files
+            </button>
+            <button class="btn btn-folder" id="folderBtn">
+                📂 Choose Folder
+            </button>
+        </div>
+
+        <!-- Stats Panel -->
+        <div class="stats-panel">
+            <div class="stat-item">
+                <div class="stat-icon">📁</div>
+                <div class="stat-value" id="fileCount">0</div>
+                <div class="stat-label">Files</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-icon">💾</div>
+                <div class="stat-value" id="totalSize">0 B</div>
+                <div class="stat-label">Total Size</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-icon">📦</div>
+                <div class="stat-value" id="formatType">ZIP</div>
+                <div class="stat-label">Format</div>
+            </div>
+        </div>
+
+        <div class="content">
+            <!-- Upload Section -->
+            <div class="section">
+                <div class="section-title">📥 Upload Files</div>
+                <div class="drop-zone" id="dropZone">
+                    <div class="drop-zone-icon">📤</div>
+                    <div class="drop-zone-text">Drop files here</div>
+                    <div class="drop-zone-subtext">or use the buttons above to select</div>
+                </div>
+            </div>
+
+            <!-- File List Section -->
+            <div class="section">
+                <div class="section-title">📋 Collected Files</div>
+                <div class="file-list-container">
+                    <div class="file-list-header">
+                        <span class="file-list-title">Files List</span>
+                        <span class="file-count" id="fileCountBadge">0</span>
+                    </div>
+                    <div class="file-list" id="fileList">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📂</div>
+                            <div class="empty-state-text">No files added yet</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Panel -->
+        <div class="settings-panel">
+            <div class="setting-item">
+                <label>📦 Package Format</label>
+                <div class="format-options">
+                    <div class="format-option">
+                        <input type="radio" id="formatZip" name="format" value="zip" checked>
+                        <label for="formatZip" class="format-label">
+                            <div class="format-icon">📦</div>
+                            <div class="format-name">ZIP</div>
+                        </label>
+                    </div>
+                    <div class="format-option">
+                        <input type="radio" id="formatGzip" name="format" value="gzip">
+                        <label for="formatGzip" class="format-label">
+                            <div class="format-icon">🗜️</div>
+                            <div class="format-name">GZIP</div>
+                        </label>
+                    </div>
+                    <div class="format-option">
+                        <input type="radio" id="formatFolder" name="format" value="folder">
+                        <label for="formatFolder" class="format-label">
+                            <div class="format-icon">📁</div>
+                            <div class="format-name">Folder</div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="setting-item" style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+                <label for="packageName">📝 Package Name</label>
+                <input type="text" id="packageName" class="folder-name-input" placeholder="Enter package name (default: collected_files)" value="collected_files">
+            </div>
+
+            <div class="setting-item" style="margin-top: 15px;">
+                <label for="subfolder">📂 Create Subfolder Inside</label>
+                <input type="text" id="subfolder" class="folder-name-input" placeholder="Leave empty to use root (optional)" value="">
+            </div>
+
+            <div class="setting-item" style="margin-top: 15px;">
+                <label>
+                    <input type="checkbox" id="preserveStructure" checked>
+                    <span>🗂️ Preserve folder structure</span>
+                </label>
+            </div>
+
+            <div class="setting-item" style="margin-top: 15px;">
+                <label>
+                    <input type="checkbox" id="autoDownloadCheck" checked>
+                    <span>⬇️ Auto download after packaging</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Packaging files...</div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="button-wrapper">
+            <button class="action-btn" id="packageBtn" disabled>
+                🎁 Package Files
+            </button>
+            <button class="download-btn" id="downloadBtn" disabled>
+                ⬇️ Download Package
+            </button>
+            <button class="reset-btn" id="resetBtn">
+                🔄 Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- Hidden File Inputs -->
+    <input type="file" id="fileInput" multiple>
+    <input type="file" id="folderInput" webkitdirectory directory>
+
+    <!-- Notification -->
+    <div class="notification" id="notification">
+        <div class="notification-icon" id="notificationIcon">✓</div>
+        <div class="notification-content">
+            <div class="notification-title" id="notificationTitle">Success</div>
+            <div class="notification-message" id="notificationMessage">Files packaged successfully!</div>
+        </div>
+        <button class="notification-close" id="notificationClose">✕</button>
+    </div>
+
+    <script>
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const folderInput = document.getElementById('folderInput');
+        const fileBtn = document.getElementById('fileBtn');
+        const folderBtn = document.getElementById('folderBtn');
+        const dropZone = document.getElementById('dropZone');
+        const packageBtn = document.getElementById('packageBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const fileList = document.getElementById('fileList');
+        const fileCountBadge = document.getElementById('fileCountBadge');
+        const fileCount = document.getElementById('fileCount');
+        const totalSize = document.getElementById('totalSize');
+        const formatType = document.getElementById('formatType');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        // Settings Elements
+        const formatRadios = document.querySelectorAll('input[name="format"]');
+        const packageNameInput = document.getElementById('packageName');
+        const subfolderInput = document.getElementById('subfolder');
+        const preserveStructure = document.getElementById('preserveStructure');
+        const autoDownloadCheck = document.getElementById('autoDownloadCheck');
+
+        // Notification Elements
+        const notification = document.getElementById('notification');
+        const notificationIcon = document.getElementById('notificationIcon');
+        const notificationTitle = document.getElementById('notificationTitle');
+        const notificationMessage = document.getElementById('notificationMessage');
+        const notificationClose = document.getElementById('notificationClose');
+
+        let selectedFiles = [];
+        let packagedBlob = null;
+
+        // Button Events
+        fileBtn.addEventListener('click', () => fileInput.click());
+        folderBtn.addEventListener('click', () => folderInput.click());
+
+        // File Input Events
+        fileInput.addEventListener('change', (e) => {
+            selectedFiles = Array.from(e.target.files);
+            updateFileList();
+        });
+
+        folderInput.addEventListener('change', (e) => {
+            selectedFiles = Array.from(e.target.files);
+            updateFileList();
+        });
+
+        // Drag and Drop
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            
+            const items = Array.from(e.dataTransfer.items);
+            const files = [];
+
+            Promise.all(items.map(item => {
+                if (item.kind === 'file') {
+                    const entry = item.webkitGetAsEntry();
+                    if (entry.isDirectory) {
+                        return getAllFilesFromDirectory(entry);
+                    } else {
+                        return Promise.resolve([item.getAsFile()]);
+                    }
+                }
+                return Promise.resolve([]);
+            })).then(results => {
+                selectedFiles = results.flat().filter(file => file !== null);
+                updateFileList();
+            });
+        });
+
+        // Get all files from directory
+        function getAllFilesFromDirectory(directoryReader) {
+            return new Promise((resolve) => {
+                const files = [];
+                
+                function readEntries(reader) {
+                    reader.readEntries((entries) => {
+                        if (entries.length === 0) {
+                            resolve(files);
+                        } else {
+                            entries.forEach((entry) => {
+                                if (entry.isDirectory) {
+                                    readEntries(entry.createReader());
+                                } else {
+                                    entry.file((file) => {
+                                        files.push(file);
+                                    });
+                                }
+                            });
+                            readEntries(reader);
+                        }
+                    });
+                }
+                
+                readEntries(directoryReader.createReader());
+            });
+        }
+
+        // Update file list
+        function updateFileList() {
+            if (selectedFiles.length === 0) {
+                fileList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📂</div>
+                        <div class="empty-state-text">No files added yet</div>
+                    </div>
+                `;
+                packageBtn.disabled = true;
+                downloadBtn.disabled = true;
+                fileCount.textContent = '0';
+                totalSize.textContent = '0 B';
+                fileCountBadge.textContent = '0';
+                return;
+            }
+
+            packageBtn.disabled = false;
+            fileList.innerHTML = '';
+
+            let total = 0;
+            selectedFiles.forEach((file, index) => {
+                total += file.size;
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `
+                    <div class="file-info">
+                        <div class="file-name">📄 ${file.name}</div>
+                        <div class="file-size">${formatFileSize(file.size)}</div>
+                    </div>
+                    <div class="file-actions">
+                        <button class="file-btn file-view" title="View file info" onclick="viewFileInfo(${index})">👁️</button>
+                        <button class="file-btn file-remove" title="Remove file" onclick="removeFile(${index})">✕</button>
+                    </div>
+                `;
+                fileList.appendChild(fileItem);
+            });
+
+            fileCount.textContent = selectedFiles.length;
+            totalSize.textContent = formatFileSize(total);
+            fileCountBadge.textContent = selectedFiles.length;
+        }
+
+        // View file info
+        window.viewFileInfo = function(index) {
+            const file = selectedFiles[index];
+            showNotification('info', `📄 ${file.name}`, 
+                `Size: ${formatFileSize(file.size)} | Type: ${file.type || 'Unknown'}`);
+        };
+
+        // Remove file
+        window.removeFile = function(index) {
+            selectedFiles.splice(index, 1);
+            updateFileList();
+        };
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Format radio change
+        formatRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                formatType.textContent = e.target.value.toUpperCase();
+            });
+        });
+
+        // Package button click
+        packageBtn.addEventListener('click', () => {
+            if (selectedFiles.length === 0) {
+                showNotification('error', 'No Files', 'Please select files to package');
+                return;
+            }
+            packageFiles();
+        });
+
+        // Download button click
+        downloadBtn.addEventListener('click', () => {
+            if (!packagedBlob) {
+                showNotification('error', 'No Package', 'Please package files first');
+                return;
+            }
+            downloadPackage();
+        });
+
+        // Reset button click
+        resetBtn.addEventListener('click', () => {
+            selectedFiles = [];
+            packagedBlob = null;
+            updateFileList();
+            packageBtn.disabled = true;
+            downloadBtn.disabled = true;
+            fileInput.value = '';
+            folderInput.value = '';
+            showNotification('info', 'Reset', 'All data cleared');
+        });
+
+        // Main packaging function
+        async function packageFiles() {
+            packageBtn.disabled = true;
+            progressContainer.style.display = 'block';
+
+            const format = document.querySelector('input[name="format"]:checked').value;
+            const packageName = packageNameInput.value || 'collected_files';
+            const subfolder = subfolderInput.value;
+            const autoDownload = autoDownloadCheck.checked;
+            const preserve = preserveStructure.checked;
+
+            try {
+                if (format === 'folder') {
+                    await packageAsFolder(packageName, subfolder, preserve);
+                } else if (format === 'zip') {
+                    await packageAsZip(packageName, subfolder, preserve);
+                } else if (format === 'gzip') {
+                    await packageAsGzip(packageName, subfolder, preserve);
+                }
+
+                if (autoDownload) {
+                    downloadPackage();
+                }
+
+                progressContainer.style.display = 'none';
+                packageBtn.disabled = false;
+                downloadBtn.disabled = false;
+
+                showNotification('success', '✓ Packaging Complete!', 
+                    `${selectedFiles.length} file(s) packaged successfully!`);
+
+            } catch (error) {
+                console.error('Packaging error:', error);
+                showNotification('error', 'Packaging Error', error.message);
+                progressContainer.style.display = 'none';
+                packageBtn.disabled = false;
+            }
+        }
+
+        // Package as folder (simulated download)
+        async function packageAsFolder(packageName, subfolder, preserve) {
+            return new Promise(async (resolve) => {
+                const zip = new JSZip();
+                
+                selectedFiles.forEach((file, index) => {
+                    let path = subfolder ? `${subfolder}/` : '';
+                    
+                    if (preserve && file.webkitRelativePath) {
+                        path += file.webkitRelativePath;
+                    } else {
+                        path += file.name;
+                    }
+
+                    progressFill.style.width = ((index + 1) / selectedFiles.length * 100) + '%';
+                    progressText.textContent = `Preparing... ${Math.round((index + 1) / selectedFiles.length * 100)}%`;
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        zip.file(path, e.target.result);
+                        if (index === selectedFiles.length - 1) {
+                            resolve();
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+            });
+        }
+
+        // Package as ZIP
+        async function packageAsZip(packageName, subfolder, preserve) {
+            return new Promise((resolve) => {
+                const zip = new JSZip();
+                let completed = 0;
+
+                selectedFiles.forEach((file, index) => {
+                    let path = subfolder ? `${subfolder}/` : '';
+                    
+                    if (preserve && file.webkitRelativePath) {
+                        path += file.webkitRelativePath;
+                    } else {
+                        path += file.name;
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        zip.file(path, e.target.result);
+                        completed++;
+                        
+                        const progress = Math.round((completed / selectedFiles.length) * 100);
+                        progressFill.style.width = progress + '%';
+                        progressText.textContent = `Compressing... ${progress}%`;
+
+                        if (completed === selectedFiles.length) {
+                            zip.generateAsync({ type: 'blob' }).then((blob) => {
+                                packagedBlob = blob;
+                                resolve();
+                            });
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+            });
+        }
+
+        // Package as GZIP (using ZIP as fallback since browser doesn't support true GZIP)
+        async function packageAsGzip(packageName, subfolder, preserve) {
+            return new Promise((resolve) => {
+                const zip = new JSZip();
+                let completed = 0;
+
+                selectedFiles.forEach((file, index) => {
+                    let path = subfolder ? `${subfolder}/` : '';
+                    
+                    if (preserve && file.webkitRelativePath) {
+                        path += file.webkitRelativePath;
+                    } else {
+                        path += file.name;
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        zip.file(path, e.target.result);
+                        completed++;
+                        
+                        const progress = Math.round((completed / selectedFiles.length) * 100);
+                        progressFill.style.width = progress + '%';
+                        progressText.textContent = `Compressing... ${progress}%`;
+
+                        if (completed === selectedFiles.length) {
+                            zip.generateAsync({ 
+                                type: 'blob',
+                                compression: 'DEFLATE',
+                                compressionOptions: { level: 9 }
+                            }).then((blob) => {
+                                packagedBlob = blob;
+                                resolve();
+                            });
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+            });
+        }
+
+        // Download package
+        function downloadPackage() {
+            if (!packagedBlob) return;
+
+            const format = document.querySelector('input[name="format"]:checked').value;
+            const packageName = packageNameInput.value || 'collected_files';
+            
+            let fileName = packageName;
+            if (format === 'zip') {
+                fileName += '.zip';
+            } else if (format === 'gzip') {
+                fileName += '.tar.gz';
+            } else {
+                fileName += '_folder.zip';
+            }
+
+            const url = URL.createObjectURL(packagedBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showNotification('success', 'Download Started', `${fileName} is downloading...`);
+        }
+
+        // Show notification
+        function showNotification(type, title, message) {
+            notificationTitle.textContent = title;
+            notificationMessage.textContent = message;
+            
+            notification.classList.remove('success', 'error', 'info', 'hide');
+            notification.classList.add(type, 'show');
+
+            if (type === 'success') {
+                notificationIcon.textContent = '✓';
+            } else if (type === 'error') {
+                notificationIcon.textContent = '✕';
+            } else {
+                notificationIcon.textContent = 'ℹ';
+            }
+
+            // Auto-hide after 6 seconds
+            setTimeout(() => {
+                notification.classList.add('hide');
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 300);
+            }, 6000);
+        }
+
+        // Notification close
+        notificationClose.addEventListener('click', () => {
+            notification.classList.add('hide');
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 300);
+        });
+    </script>
+</body>
+</html>
